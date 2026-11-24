@@ -66,8 +66,19 @@ public final class PaperConsole {
             throw new BizException("科目不能为空");
         }
         int duration = ConsoleKit.readIntRange("考试时长（分钟，1-180）：", 1, 180);
-        ExamPaper paper = PAPER_SERVICE.create(name, subject, duration, teacher.getUserId());
-        System.out.println("创建成功，试卷编号：" + paper.getPaperId() + "（状态：草稿）");
+        int maxAttempts;
+        while (true) {
+            maxAttempts = ConsoleKit.readIntOrDefault("最大考试次数（默认 1，范围 1-10）：", 1);
+            if (maxAttempts >= 1 && maxAttempts <= 10) {
+                break;
+            }
+            System.out.println("【提示】请输入 1-10 之间的数字。");
+        }
+        String shuffleYn = ConsoleKit.readLine("是否启用题目/选项乱序（y/n，默认 n）：");
+        int shuffle = "y".equalsIgnoreCase(shuffleYn) ? 1 : 0;
+        ExamPaper paper = PAPER_SERVICE.create(name, subject, duration, maxAttempts, shuffle, teacher.getUserId());
+        System.out.println("创建成功，试卷编号：" + paper.getPaperId() + "（状态：草稿，考试次数："
+                + maxAttempts + " 次，乱序：" + (shuffle == 1 ? "开" : "关") + "）");
     }
 
     private static void generatePaper(User teacher) {
@@ -108,11 +119,11 @@ public final class PaperConsole {
             System.out.println("没有符合条件的试卷。");
             return;
         }
-        System.out.println("编号  试卷名称                科目        总分   时长(分)  状态");
+        System.out.println("编号  试卷名称                科目        总分   时长(分)  次数  状态");
         for (ExamPaper p : list) {
-            System.out.printf(" %-5d %-20s %-10s %-6.1f %-8d %s%n",
+            System.out.printf(" %-5d %-20s %-10s %-6.1f %-8d %-4d %s%n",
                     p.getPaperId(), p.getPaperName(), p.getSubject(),
-                    p.getTotalScore(), p.getDurationMinutes(), statusName(p.getStatus()));
+                    p.getTotalScore(), p.getDurationMinutes(), p.getMaxAttempts(), statusName(p.getStatus()));
         }
     }
 
@@ -122,7 +133,8 @@ public final class PaperConsole {
         ExamPaper paper = detail.getPaper();
         System.out.println("试卷：" + paper.getPaperName() + " | 科目：" + paper.getSubject()
                 + " | 总分：" + paper.getTotalScore() + " | 时长：" + paper.getDurationMinutes()
-                + " 分钟 | 状态：" + statusName(paper.getStatus()));
+                + " 分钟 | 考试次数：" + paper.getMaxAttempts() + " 次 | 乱序："
+                + (paper.getShuffle() == 1 ? "开" : "关") + " | 状态：" + statusName(paper.getStatus()));
         if (detail.getItems().isEmpty()) {
             System.out.println("该试卷尚未组卷。");
             return;

@@ -3,19 +3,42 @@ package com.group.exam.console;
 import com.group.exam.common.Constants;
 import com.group.exam.common.ConsoleKit;
 import com.group.exam.entity.ExamSession;
+import com.group.exam.entity.QuestionStat;
 import com.group.exam.service.StatService;
 
 import java.util.List;
 import java.util.Map;
 
 /**
- * 成绩统计控制台：汇总指标与明细列表。
+ * 成绩统计控制台：汇总指标、明细列表、单题正确率。
  */
 public final class StatConsole {
 
     private static final StatService STAT_SERVICE = new StatService();
 
     private StatConsole() {
+    }
+
+    public static void showMenu() {
+        while (true) {
+            System.out.println("\n---------- 成绩统计 ----------");
+            System.out.println(" 1. 汇总统计与明细");
+            System.out.println(" 2. 单题正确率");
+            System.out.println(" 0. 返回上级");
+            int choice = ConsoleKit.readIntRange("请选择：", 0, 2);
+            switch (choice) {
+                case 1:
+                    showSummary();
+                    break;
+                case 2:
+                    showQuestionAccuracy();
+                    break;
+                case 0:
+                    return;
+                default:
+                    break;
+            }
+        }
     }
 
     public static void showSummary() {
@@ -49,6 +72,29 @@ public final class StatConsole {
                     s.getSubmitTime() == null ? "-" : s.getSubmitTime().substring(0, 19));
         }
     }
+
+    /** 单题正确率（按试卷） */
+    private static void showQuestionAccuracy() {
+        int paperId = ConsoleKit.readInt("请输入试卷编号：");
+        List<QuestionStat> list = STAT_SERVICE.questionAccuracy(paperId);
+        if (list.isEmpty()) {
+            System.out.println("该试卷暂无作答记录。");
+            return;
+        }
+        System.out.println("题号  题干                        答对/作答   正确率   正确答案");
+        for (QuestionStat st : list) {
+            String content = st.getContent();
+            if (content.length() > 24) {
+                content = content.substring(0, 24) + "…";
+            }
+            System.out.printf(" %-4d %-26s %-10s %5.1f%%   %s%n",
+                    st.getQuestionId(), content,
+                    st.getCorrectCount() + "/" + st.getAnswerCount(),
+                    st.getAccuracy(), st.getCorrectAnswer());
+        }
+    }
+
+
 
     private static String statusName(String status) {
         if (Constants.SESSION_SUBMITTED.equals(status)) {

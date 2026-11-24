@@ -1,6 +1,7 @@
 package com.group.exam.dao;
 
 import com.group.exam.entity.AnswerRecord;
+import com.group.exam.entity.QuestionStat;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -72,5 +73,29 @@ public class AnswerRecordDao extends BaseDao {
                         + "WHERE s.student_id = ? AND r.is_correct = 0 "
                         + "ORDER BY r.question_id, r.record_id",
                 MAPPER, studentId);
+    }
+
+    public List<QuestionStat> questionAccuracy(int paperId) throws SQLException {
+        return queryList(
+                "SELECT r.question_id AS question_id, q.content AS content, q.correct_answer AS correct_answer, "
+                        + "COUNT(*) AS answer_count, SUM(r.is_correct) AS correct_count "
+                        + "FROM answer_record r "
+                        + "JOIN exam_session s ON r.session_id = s.session_id "
+                        + "JOIN question q ON r.question_id = q.question_id "
+                        + "WHERE s.paper_id = ? AND s.status IN ('SUBMITTED', 'TIMEOUT') "
+                        + "GROUP BY r.question_id, q.content, q.correct_answer "
+                        + "ORDER BY r.question_id",
+                new RowMapper<QuestionStat>() {
+                    @Override
+                    public QuestionStat map(ResultSet rs) throws SQLException {
+                        QuestionStat st = new QuestionStat();
+                        st.setQuestionId(rs.getInt("question_id"));
+                        st.setContent(rs.getString("content"));
+                        st.setCorrectAnswer(rs.getString("correct_answer"));
+                        st.setAnswerCount(rs.getInt("answer_count"));
+                        st.setCorrectCount(rs.getInt("correct_count"));
+                        return st;
+                    }
+                }, paperId);
     }
 }

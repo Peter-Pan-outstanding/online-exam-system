@@ -71,4 +71,26 @@ public class UserService {
             throw new BizException("登录失败：" + e.getMessage(), e);
         }
     }
+
+    public void resetStudentPassword(String username, String newPassword) {
+        if (username == null || username.trim().isEmpty()) {
+            throw new BizException("请输入学生用户名");
+        }
+        try {
+            User user = userDao.findByUsername(username.trim());
+            if (user == null) {
+                throw new BizException("用户不存在，请检查用户名");
+            }
+            if (!Constants.ROLE_STUDENT.equals(user.getRole())) {
+                throw new BizException("只能重置学生账号的密码");
+            }
+            String pwd = (newPassword == null || newPassword.trim().isEmpty()) ? "123456" : newPassword.trim();
+            if (pwd.length() < 6) {
+                throw new BizException("新密码不能少于 6 位");
+            }
+            userDao.updatePassword(user.getUserId(), PasswordUtil.encrypt(pwd));
+        } catch (SQLException e) {
+            throw new BizException("重置密码失败：" + e.getMessage(), e);
+        }
+    }
 }

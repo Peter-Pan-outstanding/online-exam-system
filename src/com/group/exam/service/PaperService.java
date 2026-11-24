@@ -26,9 +26,24 @@ public class PaperService {
     private final QuestionService questionService = new QuestionService();
 
     /**
-     * 创建草稿试卷。
+     * 创建草稿试卷（默认最大考试次数 1 次、不启用乱序）。
      */
     public ExamPaper create(String paperName, String subject, int durationMinutes, int createdBy) {
+        return create(paperName, subject, durationMinutes, 1, 0, createdBy);
+    }
+
+    /**
+     * 创建草稿试卷（可设置最大考试次数与是否乱序）。
+     *
+     * @param paperName      试卷名称
+     * @param subject        科目
+     * @param durationMinutes 考试时长（分钟）
+     * @param maxAttempts    最大考试次数（1-10）
+     * @param shuffle        是否启用题目/选项乱序（1=是，0=否）
+     * @param createdBy      创建人
+     */
+    public ExamPaper create(String paperName, String subject, int durationMinutes,
+                            int maxAttempts, int shuffle, int createdBy) {
         if (paperName == null || paperName.trim().isEmpty()) {
             throw new BizException("试卷名称不能为空");
         }
@@ -38,11 +53,16 @@ public class PaperService {
         if (durationMinutes <= 0 || durationMinutes > 180) {
             throw new BizException("考试时长必须为 1-180 分钟");
         }
+        if (maxAttempts < 1 || maxAttempts > 10) {
+            throw new BizException("最大考试次数必须为 1-10");
+        }
         try {
             ExamPaper paper = new ExamPaper();
             paper.setPaperName(paperName.trim());
             paper.setSubject(subject.trim());
             paper.setDurationMinutes(durationMinutes);
+            paper.setMaxAttempts(maxAttempts);
+            paper.setShuffle(shuffle == 1 ? 1 : 0);
             paper.setCreatedBy(createdBy);
             paper.setStatus(Constants.PAPER_DRAFT);
             int paperId = paperDao.insert(paper);

@@ -18,7 +18,7 @@ import java.util.List;
 public class PaperDao extends BaseDao {
 
     private static final String BASE_COLUMNS =
-            "paper_id, paper_name, subject, total_score, duration_minutes, status, created_by, created_at";
+            "paper_id, paper_name, subject, total_score, duration_minutes, max_attempts, shuffle, status, created_by, created_at";
 
     private static final RowMapper<ExamPaper> MAPPER = new RowMapper<ExamPaper>() {
         @Override
@@ -29,6 +29,8 @@ public class PaperDao extends BaseDao {
             p.setSubject(rs.getString("subject"));
             p.setTotalScore(rs.getDouble("total_score"));
             p.setDurationMinutes(rs.getInt("duration_minutes"));
+            p.setMaxAttempts(rs.getInt("max_attempts"));
+            p.setShuffle(rs.getInt("shuffle"));
             p.setStatus(rs.getString("status"));
             p.setCreatedBy(rs.getInt("created_by"));
             p.setCreatedAt(rs.getString("created_at"));
@@ -41,9 +43,10 @@ public class PaperDao extends BaseDao {
      */
     public int insert(ExamPaper paper) throws SQLException {
         return insertReturnKey(
-                "INSERT INTO exam_paper (paper_name, subject, duration_minutes, created_by) "
-                        + "VALUES (?, ?, ?, ?)",
-                paper.getPaperName(), paper.getSubject(), paper.getDurationMinutes(), paper.getCreatedBy());
+                "INSERT INTO exam_paper (paper_name, subject, duration_minutes, max_attempts, shuffle, created_by) "
+                        + "VALUES (?, ?, ?, ?, ?, ?)",
+                paper.getPaperName(), paper.getSubject(), paper.getDurationMinutes(),
+                paper.getMaxAttempts(), paper.getShuffle(), paper.getCreatedBy());
     }
 
     /**

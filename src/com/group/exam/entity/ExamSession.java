@@ -18,6 +18,8 @@ public class ExamSession {
 
     /** 展示用：学生姓名（联表查询填充） */
     private String studentName;
+    /** 展示用：学生学号（联表查询填充） */
+    private String studentNo;
     /** 展示用：试卷名称（联表查询填充） */
     private String paperName;
 
@@ -99,6 +101,14 @@ public class ExamSession {
 
     public void setStudentName(String studentName) {
         this.studentName = studentName;
+    }
+
+    public String getStudentNo() {
+        return studentNo;
+    }
+
+    public void setStudentNo(String studentNo) {
+        this.studentNo = studentNo;
     }
 
     public String getPaperName() {

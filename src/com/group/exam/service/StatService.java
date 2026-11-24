@@ -4,16 +4,17 @@ import com.group.exam.common.BizException;
 import com.group.exam.dao.DaoFactory;
 import com.group.exam.dao.ExamSessionDao;
 import com.group.exam.entity.ExamSession;
+import com.group.exam.entity.ExamPaper;
+import com.group.exam.entity.QuestionStat;
+import com.group.exam.entity.RetakeStudent;
 import com.group.exam.entity.AnswerRecord;
 import com.group.exam.dao.AnswerRecordDao;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import java.sql.SQLException;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.ArrayList;
-import java.util.Map;
 
 /**
  * 成绩统计服务：学生个人成绩与教师班级统计。
@@ -118,4 +119,43 @@ public class StatService {
             throw new BizException("查询错题本失败：" + e.getMessage(), e);
         }
     }
+
+    public List<ExamSession> examRecords(Integer paperId) {
+        try {
+            return sessionDao.findAllFinished(paperId);
+        } catch (SQLException e) {
+            throw new BizException("查询考试记录失败：" + e.getMessage(), e);
+        }
+    }
+
+    public List<RetakeStudent> retakeList(int paperId) {
+        try {
+            ExamPaper paper = DaoFactory.paperDao().findById(paperId);
+            if (paper == null) {
+                throw new BizException("试卷不存在");
+            }
+            List<RetakeStudent> list = sessionDao.findRetakeList(paperId);
+            for (RetakeStudent r : list) {
+                r.setRemaining(Math.max(0, paper.getMaxAttempts() - r.getAttempts()));
+            }
+            return list;
+        } catch (SQLException e) {
+            throw new BizException("查询补考名单失败：" + e.getMessage(), e);
+        }
+    }
+
+    public List<QuestionStat> questionAccuracy(int paperId) {
+        try {
+            List<QuestionStat> list = answerRecordDao.questionAccuracy(paperId);
+            for (QuestionStat st : list) {
+                double rate = st.getAnswerCount() == 0 ? 0
+                        : st.getCorrectCount() * 100.0 / st.getAnswerCount();
+                st.setAccuracy(round1(rate));
+            }
+            return list;
+        } catch (SQLException e) {
+            throw new BizException("统计单题正确率失败：" + e.getMessage(), e);
+        }
+    }
+
 }

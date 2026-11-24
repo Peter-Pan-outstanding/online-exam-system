@@ -10,6 +10,8 @@ public class ExamPaper {
     private String subject;
     private double totalScore;
     private int durationMinutes;
+    private int maxAttempts;
+    private int shuffle;
     private String status;
     private int createdBy;
     private String createdAt;
@@ -52,6 +54,22 @@ public class ExamPaper {
 
     public void setDurationMinutes(int durationMinutes) {
         this.durationMinutes = durationMinutes;
+    }
+
+    public int getMaxAttempts() {
+        return maxAttempts;
+    }
+
+    public void setMaxAttempts(int maxAttempts) {
+        this.maxAttempts = maxAttempts;
+    }
+
+    public int getShuffle() {
+        return shuffle;
+    }
+
+    public void setShuffle(int shuffle) {
+        this.shuffle = shuffle;
     }
 
     public String getStatus() {
