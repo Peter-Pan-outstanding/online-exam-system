@@ -1,6 +1,9 @@
 package com.group.exam.common;
 
-import java.io.FileWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.text.SimpleDateFormat;
@@ -26,7 +29,8 @@ public final class GlobalExceptionHandler {
     }
 
     private static void appendLog(Throwable e) {
-        try (PrintWriter writer = new PrintWriter(new FileWriter("error.log", true))) {
+        try (PrintWriter writer = new PrintWriter(Files.newBufferedWriter(Paths.get("error.log"), StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND))) {
             writer.println("===== " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()) + " =====");
             e.printStackTrace(writer);
         } catch (IOException ignored) {

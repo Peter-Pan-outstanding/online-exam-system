@@ -1,6 +1,6 @@
 # 在线考试系统（Java SE 控制台）
 
-当前提交范围：截至 2026-11-24 的课程阶段，Java SE + MySQL 8.0 + JDBC。
+当前提交范围：截至 2026-11-27 的课程阶段，Java SE + MySQL 8.0 + JDBC。
 
 ## 已包含
 
@@ -42,3 +42,20 @@ upgrade_v2.sql 同步包含 11 月 17 日规划的 max_attempts / shuffle 数据
 试卷创建时可设最大考试次数与乱序开关。作答按界面字母输入，系统还原为原始答案后判分。
 考试截止后自动提交已保存答案，未答题记为未作答。会话状态与答题记录在同一事务保存。
 教师端可查看考试记录、补考名单与单题正确率，学生密码留空时重置为 123456。
+
+## 11 月 27 日开发自检
+
+DevSmokeTest 包含 24 项断言，覆盖 V1 主流程以及解析、带 BOM 文件导入、导入错误汇总、密码重置、次数限制、单题正确率、错题本、乱序映射和交卷二次确认。
+本次运行结果保存在 test-logs/smoke_v2_20261127.txt，中文日志使用 UTF-8。
+
+请在独立测试库中先执行 sql/exam_db.sql 和 sql/upgrade_v2.sql，并将 db.properties 指向该测试库。
+自检使用初始化账号 admin、stu001、stu002，运行时暂时重置学生密码，结束后恢复原摘要并清理本次生成的数据。
+
+执行 compile.bat 后，在项目根目录的命令提示符运行以下命令。
+
+```bat
+chcp 65001
+java -Dfile.encoding=UTF-8 -cp "classes;lib/mysql-connector-java-8.0.33.jar;." com.group.exam.test.DevSmokeTest
+```
+
+通过时输出“通过 24 项，失败 0 项”。失败时程序返回非零退出码。

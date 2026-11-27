@@ -141,7 +141,7 @@ public class QuestionService {
         int lineNo = 0;
         for (String raw : lines) {
             lineNo++;
-            String line = raw.trim();
+            String line = (lineNo == 1 ? raw.replaceFirst("^\uFEFF", "") : raw).trim();
             if (line.isEmpty() || line.startsWith("#")) {
                 continue;
             }
@@ -170,6 +170,7 @@ public class QuestionService {
         }
         String type = normalizeType(fields[0]);
         String content = fields[1].trim();
+        checkLength(content, "题干", 500);
         if (content.isEmpty()) {
             throw new BizException("题干不能为空");
         }
@@ -185,6 +186,7 @@ public class QuestionService {
                 if (opt.isEmpty()) {
                     throw new BizException("选项 " + (char) ('A' + i) + " 不能为空");
                 }
+                checkLength(opt, "选项", 200);
                 options.add(opt);
             }
         }
@@ -202,6 +204,7 @@ public class QuestionService {
             throw new BizException("难度不是有效整数：" + fields[8]);
         }
         String analysis = fields[9] == null ? null : fields[9].trim();
+        checkLength(analysis, "解析", 500);
         return QuestionFactory.create(type, content, options, answer, score, difficulty, analysis);
     }
 
@@ -240,8 +243,9 @@ public class QuestionService {
         if (question.getContent() == null || question.getContent().trim().isEmpty()) {
             throw new BizException("题干不能为空");
         }
-        if (question.getScore() <= 0) {
-            throw new BizException("分值必须大于 0");
+        if (!Double.isFinite(question.getScore()) || question.getScore() <= 0
+                || question.getScore() > 9999.9) {
+            throw new BizException("分值必须为 0 到 9999.9 之间的有限正数");
         }
         if (question.getDifficulty() < 1 || question.getDifficulty() > 3) {
             throw new BizException("难度等级只能为 1-3");
@@ -263,5 +267,11 @@ public class QuestionService {
             return "判断题";
         }
         return type;
+    }
+
+    private void checkLength(String value, String name, int max) {
+        if (value != null && value.codePointCount(0, value.length()) > max) {
+            throw new BizException(name + "不能超过 " + max + " 个字符");
+        }
     }
 }
