@@ -1,32 +1,13 @@
 package com.group.exam.common;
 
 import java.util.Scanner;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 控制台输入输出辅助工具：统一管理 Scanner，提供带提示的读取方法。
  */
 public final class ConsoleKit {
 
-    private static final BlockingQueue<Object> INPUT = new LinkedBlockingQueue<Object>();
-    private static final Object END = new Object();
-
-    static {
-        Thread reader = new Thread(() -> {
-            Scanner scanner = new Scanner(System.in);
-            try {
-                while (scanner.hasNextLine()) {
-                    INPUT.add(scanner.nextLine());
-                }
-            } finally {
-                INPUT.add(END);
-            }
-        }, "console-input");
-        reader.setDaemon(true);
-        reader.start();
-    }
+    private static final Scanner SCANNER = new Scanner(System.in);
 
     private ConsoleKit() {
     }
@@ -39,7 +20,7 @@ public final class ConsoleKit {
      */
     public static String readLine(String tip) {
         System.out.print(tip);
-        return takeLine(0);
+        return SCANNER.nextLine().trim();
     }
 
     /**
@@ -59,8 +40,9 @@ public final class ConsoleKit {
      */
     public static int readInt(String tip) {
         while (true) {
+            String input = readLine(tip);
             try {
-                return Integer.parseInt(readLine(tip));
+                return Integer.parseInt(input);
             } catch (NumberFormatException e) {
                 System.out.println("【提示】请输入整数。");
             }
@@ -106,35 +88,6 @@ public final class ConsoleKit {
                 return value;
             }
             System.out.println("【提示】请输入 1 到 3 之间的数字。");
-        }
-    }
-
-    /** 在考试截止时间前读取一行，超时返回 null。 */
-    public static String readLineUntil(String tip, long deadlineMillis) {
-        System.out.print(tip);
-        return takeLine(deadlineMillis);
-    }
-
-    private static String takeLine(long deadlineMillis) {
-        try {
-            Object line;
-            if (deadlineMillis == 0) {
-                line = INPUT.take();
-            } else {
-                long remaining = deadlineMillis - System.currentTimeMillis();
-                if (remaining <= 0) {
-                    return null;
-                }
-                line = INPUT.poll(remaining, TimeUnit.MILLISECONDS);
-            }
-            if (line == END) {
-                INPUT.offer(END);
-                return "";
-            }
-            return line == null ? null : ((String) line).trim();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new BizException("控制台输入被中断", e);
         }
     }
 }

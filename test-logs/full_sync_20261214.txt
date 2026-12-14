@@ -1,0 +1,34 @@
+执行日期：2026-12-14
+源码来源：javaweb_project/在线考试系统完整材料内的 OnlineExamSystem
+Java 8 兼容编译，独立 MySQL 测试库；程序入口退出检查通过。
+
+========== DevSmokeTest 开始 ==========
+[PASS] 管理员登录
+[PASS] 学生登录
+[PASS] 错误密码被拒绝
+[PASS] 新增题目返回自增主键
+[PASS] 随机组卷生成 4 题
+[PASS] 组卷总分 = 25 分
+[PASS] 被引用的题目禁止删除
+[PASS] 未引用的题目可以删除
+[PASS] 试卷发布成功
+[PASS] 全对作答得分 = 25.0
+[PASS] 全错作答得分 = 0
+[PASS] 重复交卷被拒绝
+[PASS] 未发布试卷禁止考试
+[PASS] 答案解析字段读写
+[PASS] 批量导入成功 2 条
+[PASS] 批量导入记录 1 条错误
+[PASS] 修改密码后新密码可登录
+[PASS] 修改密码后旧密码恢复生效
+[PASS] 超过最大考试次数被拒绝
+[PASS] 单题正确率统计（每题 2 人作答）
+[PASS] 学生错题本 4 道错题
+[PASS] 乱序试卷生成选项置换
+[PASS] 乱序试卷判分正确
+[PASS] 成绩导出 CSV 文件生成
+SMOKE 测试题 id=8，引用测试题 id=8
+测试数据已清理。
+========== 结果：通过 24 项，失败 0 项 ==========
+
+[PASS] input validation, registration, login and password change

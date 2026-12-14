@@ -52,6 +52,9 @@ public class UserDao extends BaseDao {
                 user.getRole(), user.getStudentNo());
     }
 
+    /**
+     * 修改用户密码（密文）。
+     */
     public int updatePassword(int userId, String encryptedPassword) throws SQLException {
         return update("UPDATE user SET password = ? WHERE user_id = ?", encryptedPassword, userId);
     }

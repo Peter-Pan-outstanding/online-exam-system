@@ -2,6 +2,7 @@ package com.group.exam.console;
 
 import com.group.exam.common.BizException;
 import com.group.exam.common.ConsoleKit;
+import com.group.exam.common.GlobalExceptionHandler;
 import com.group.exam.common.Constants;
 import com.group.exam.entity.ExamPaper;
 import com.group.exam.entity.PaperItem;
@@ -32,26 +33,30 @@ public final class PaperConsole {
             System.out.println(" 5. 查看试卷详情");
             System.out.println(" 0. 返回上级");
             int choice = ConsoleKit.readIntRange("请选择：", 0, 5);
-            switch (choice) {
-                case 1:
-                    createPaper(teacher);
-                    break;
-                case 2:
-                    generatePaper(teacher);
-                    break;
-                case 3:
-                    publishPaper();
-                    break;
-                case 4:
-                    listPapers(null);
-                    break;
-                case 5:
-                    showDetail();
-                    break;
-                case 0:
-                    return;
-                default:
-                    break;
+            try {
+                switch (choice) {
+                    case 1:
+                        createPaper(teacher);
+                        break;
+                    case 2:
+                        generatePaper(teacher);
+                        break;
+                    case 3:
+                        publishPaper();
+                        break;
+                    case 4:
+                        listPapers(null);
+                        break;
+                    case 5:
+                        showDetail();
+                        break;
+                    case 0:
+                        return;
+                    default:
+                        break;
+                }
+            } catch (BizException e) {
+                GlobalExceptionHandler.handle(e);
             }
         }
     }

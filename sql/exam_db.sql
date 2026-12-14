@@ -33,6 +33,7 @@ CREATE TABLE `question` (
   `correct_answer` VARCHAR(10)  NOT NULL COMMENT '正确答案，判断题存 T/F，多选存字母组合',
   `score`         DECIMAL(5,1)  NOT NULL DEFAULT 5.0 COMMENT '默认分值',
   `difficulty`    TINYINT       NOT NULL DEFAULT 1 COMMENT '难度 1-3',
+  `analysis`      VARCHAR(500)  DEFAULT NULL COMMENT '答案解析',
   `created_by`    INT           DEFAULT NULL,
   `created_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`question_id`),
@@ -48,6 +49,8 @@ CREATE TABLE `exam_paper` (
   `subject`         VARCHAR(50)   NOT NULL,
   `total_score`     DECIMAL(6,1)  NOT NULL DEFAULT 100.0,
   `duration_minutes` INT          NOT NULL DEFAULT 30 COMMENT '考试时长（分钟）',
+  `max_attempts`     INT          NOT NULL DEFAULT 1 COMMENT '最大考试次数（默认 1 次）',
+  `shuffle`          TINYINT      NOT NULL DEFAULT 0 COMMENT '是否启用题目/选项乱序（1=是）',
   `status`          VARCHAR(10)   NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT / PUBLISHED',
   `created_by`      INT           DEFAULT NULL,
   `created_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -115,11 +118,11 @@ INSERT INTO `user` (`username`, `password`, `real_name`, `role`, `student_no`) V
 ('stu002', 'add505e76493a513be857aba6ca81c2f', '李四', 'STUDENT', '20260002');
 
 INSERT INTO `question`
-(`question_type`, `content`, `option_a`, `option_b`, `option_c`, `option_d`, `correct_answer`, `score`, `difficulty`, `created_by`) VALUES
-('SINGLE',  'Java 中基本数据类型 int 的默认值是？',     '0',     '1',     'null',    '不确定', 'A',   5, 1, 1),
-('SINGLE',  '以下哪个类位于 java.util 包中？',         'String', 'ArrayList', 'System', 'Math', 'B',   5, 1, 1),
-('SINGLE',  '下列关键字中用于定义接口的是？',           'class',  'interface', 'extends', 'new',  'B',   5, 1, 1),
-('MULTIPLE','下列哪些属于 Java 面向对象的基本特征？',   '封装',   '继承',     '多态',     '反射', 'ABC', 10, 2, 1),
-('MULTIPLE','以下哪些是合法的 Java 标识符？',           '_name',  '2name',    'class',    '$value', 'AD', 10, 2, 1),
-('JUDGE',   'Java 中 == 用于比较两个对象的引用是否相同。', NULL, NULL, NULL, NULL, 'T',   5, 1, 1),
-('JUDGE',   'ArrayList 与 LinkedList 的随机查询效率相同。', NULL, NULL, NULL, NULL, 'F',   5, 1, 1);
+(`question_type`, `content`, `option_a`, `option_b`, `option_c`, `option_d`, `correct_answer`, `score`, `difficulty`, `analysis`, `created_by`) VALUES
+('SINGLE',  'Java 中基本数据类型 int 的默认值是？',     '0',     '1',     'null',    '不确定', 'A',   5, 1, 'int 属于基本数据类型，默认值为 0；引用类型的默认值才是 null。', 1),
+('SINGLE',  '以下哪个类位于 java.util 包中？',         'String', 'ArrayList', 'System', 'Math', 'B',   5, 1, 'String、System、Math 均位于 java.lang 包，ArrayList 位于 java.util 包。', 1),
+('SINGLE',  '下列关键字中用于定义接口的是？',           'class',  'interface', 'extends', 'new',  'B',   5, 1, 'class 定义类，interface 定义接口，extends 用于继承，new 用于创建对象。', 1),
+('MULTIPLE','下列哪些属于 Java 面向对象的基本特征？',   '封装',   '继承',     '多态',     '反射', 'ABC', 10, 2, '封装、继承、多态是面向对象的三大基本特征，反射是运行机制而非基本特征。', 1),
+('MULTIPLE','以下哪些是合法的 Java 标识符？',           '_name',  '2name',    'class',    '$value', 'AD', 10, 2, '标识符不能以数字开头（2name 非法），class 是关键字不能作为标识符，_name 与 $value 合法。', 1),
+('JUDGE',   'Java 中 == 用于比较两个对象的引用是否相同。', NULL, NULL, NULL, NULL, 'T',   5, 1, '基本类型用 == 比较值；引用类型用 == 比较引用（是否指向同一对象），比较内容用 equals。', 1),
+('JUDGE',   'ArrayList 与 LinkedList 的随机查询效率相同。', NULL, NULL, NULL, NULL, 'F',   5, 1, 'ArrayList 基于数组支持 O(1) 随机访问，LinkedList 基于链表随机访问为 O(n)，效率不同。', 1);

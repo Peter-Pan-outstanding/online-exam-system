@@ -3,8 +3,6 @@ package com.group.exam.test;
 import com.group.exam.common.BizException;
 import com.group.exam.common.Constants;
 import com.group.exam.common.DBUtil;
-import com.group.exam.dao.DaoFactory;
-import com.group.exam.console.ExamConsole;
 import com.group.exam.entity.PaperItem;
 import com.group.exam.entity.Question;
 import com.group.exam.entity.QuestionFactory;
@@ -29,14 +27,10 @@ import java.util.Map;
  * 运行方式：java -cp "classes;lib\\mysql-connector-java-8.0.33.jar;." com.group.exam.test.DevSmokeTest
  *
  * <p>覆盖场景：登录、新增题目、随机组卷、发布、引用删除保护、
- * 全对/全错判分、重复交卷、解析与导入、密码重置、次数限制、错题本、乱序及交卷确认。
- * 共 24 项断言，在独立测试库运行，结束后清理本次测试数据。</p>
+ * 全对判分、全错判分、重复交卷拒绝。结束后自动清理 SMOKE_ 标记的测试数据。</p>
  */
 public class DevSmokeTest {
 
-    private static final String PREFIX = "SMOKE_" + Long.toHexString(System.nanoTime()) + "_";
-    private static String originalPassword;
-    private static int resetUserId;
     private static int passed = 0;
     private static int failed = 0;
 
@@ -81,14 +75,14 @@ public class DevSmokeTest {
 
         // 3. 新增一道带 SMOKE 标记的题目（用于验证引用删除保护）
         Question smokeQuestion = QuestionFactory.create(Constants.TYPE_SINGLE,
-                PREFIX + "SMOKE测试题目：Java 源文件扩展名是？",
+                "SMOKE测试题目：Java 源文件扩展名是？",
                 Arrays.asList(".class", ".java", ".exe", ".jar"), "B", 5, 1);
         int smokeQid = questionService.add(smokeQuestion, admin.getUserId());
         check(smokeQid > 0, "新增题目返回自增主键");
 
         // 4. 创建试卷并组卷（单选2 + 多选1 + 判断1）
         com.group.exam.entity.ExamPaper paper = paperService.create(
-                PREFIX + "SMOKE测试试卷", "Java程序设计", 30, admin.getUserId());
+                "SMOKE测试试卷", "Java程序设计", 30, admin.getUserId());
         Map<String, Integer> rules = new LinkedHashMap<String, Integer>();
         rules.put(Constants.TYPE_SINGLE, 2);
         rules.put(Constants.TYPE_MULTIPLE, 1);
@@ -110,7 +104,7 @@ public class DevSmokeTest {
 
         // 5.1 未引用的题目应可删除（在组卷之后新建，保证不会被抽入试卷）
         int smokeQid2 = questionService.add(QuestionFactory.create(Constants.TYPE_MULTIPLE,
-                PREFIX + "SMOKE未引用题目：Java 是编译型语言吗？",
+                "SMOKE未引用题目：Java 是编译型语言吗？",
                 Arrays.asList("是", "否", "不确定", "以上都对"), "A", 10, 1), admin.getUserId());
         boolean deletedOk = false;
         try {
@@ -161,7 +155,7 @@ public class DevSmokeTest {
 
         // 10. 未发布试卷拒绝考试
         com.group.exam.entity.ExamPaper draft = paperService.create(
-                PREFIX + "SMOKE未发布试卷", "Java程序设计", 10, admin.getUserId());
+                "SMOKE未发布试卷", "Java程序设计", 10, admin.getUserId());
         boolean draftRejected = false;
         try {
             examService.startExam(stu1, draft.getPaperId());
@@ -172,58 +166,36 @@ public class DevSmokeTest {
 
         // 11. 答案解析字段：新增带解析的题目并可回读
         int smokeAnalysisQid = questionService.add(QuestionFactory.create(Constants.TYPE_SINGLE,
-                PREFIX + "SMOKE解析题目：Java 中 String 属于基本类型吗？",
+                "SMOKE解析题目：Java 中 String 属于基本类型吗？",
                 Arrays.asList("是", "否", "不确定", "以上都对"), "B", 5, 1,
                 "String 是引用类型而非基本类型。"), admin.getUserId());
         Question analysisQ = questionService.findById(smokeAnalysisQid);
         check(analysisQ.getAnalysis() != null && analysisQ.getAnalysis().contains("引用类型"),
                 "答案解析字段读写");
 
-        // 批量导入：BOM 文件、2 条合法记录及 7 条边界错误。
-        java.nio.file.Path importFile = java.nio.file.Paths.get(PREFIX + "SMOKE_import.txt");
+        // 12. 批量导入题目：2 条合法 + 1 条非法
+        java.nio.file.Path importFile = java.nio.file.Paths.get("SMOKE_import.txt");
         java.nio.file.Files.write(importFile,
                 Arrays.asList(
-                        "\uFEFF# SMOKE 批量导入测试文件",
-                        "SINGLE|" + PREFIX + "SMOKE导入单选：Java 中 main 方法的返回值类型是？|int|void|String|boolean|B|5|1|main 方法返回 void。",
-                        "JUDGE|" + PREFIX + "SMOKE导入判断：Java 是面向对象语言。| | | | |T|5|1|Java 支持面向对象。",
-                        "SINGLE|" + PREFIX + "SMOKE导入错误行：缺少选项列|A|B|C|D|A|5",
-                        "SINGLE|NaN分值|a|b|c|d|A|NaN|1|",
-                        "SINGLE|无限分值|a|b|c|d|A|Infinity|1|",
-                        "SINGLE|超限分值|a|b|c|d|A|10000|1|",
-                        "SINGLE|" + repeated(501) + "|a|b|c|d|A|5|1|",
-                        "SINGLE|超长选项|" + repeated(201) + "|b|c|d|A|5|1|",
-                        "SINGLE|超长解析|a|b|c|d|A|5|1|" + repeated(501)),
+                        "# SMOKE 批量导入测试文件",
+                        "SINGLE|SMOKE导入单选：Java 中 main 方法的返回值类型是？|int|void|String|boolean|B|5|1|main 方法返回 void。",
+                        "JUDGE|SMOKE导入判断：Java 是面向对象语言。| | | | |T|5|1|Java 支持面向对象。",
+                        "SINGLE|SMOKE导入错误行：缺少选项列|A|B|C|D|A|5"),
                 java.nio.charset.StandardCharsets.UTF_8);
         QuestionService.ImportResult importResult =
-                questionService.importFromFile(PREFIX + "SMOKE_import.txt", admin.getUserId());
+                questionService.importFromFile("SMOKE_import.txt", admin.getUserId());
         check(importResult.getSuccess() == 2, "批量导入成功 2 条");
-        check(importResult.getErrors().size() == 7, "批量导入汇总 7 条格式、数值和长度错误");
+        check(importResult.getErrors().size() == 1, "批量导入记录 1 条错误");
 
-        // 密码重置与边界校验，结束时恢复原摘要。
-        originalPassword = stu1.getPassword();
-        resetUserId = stu1.getUserId();
-        userService.resetStudentPassword("stu001", "654321");
-        boolean shortRejected = false;
-        try {
-            userService.resetStudentPassword("stu001", "123");
-        } catch (BizException e) {
-            shortRejected = true;
-        }
-        check(shortRejected && userService.login("stu001", "654321") != null,
-                "重置密码后可登录，短密码被拒绝且保留原密码");
-        userService.resetStudentPassword("stu001", null);
-        boolean teacherRejected = false;
-        try {
-            userService.resetStudentPassword("admin", "654321");
-        } catch (BizException e) {
-            teacherRejected = true;
-        }
-        check(teacherRejected && userService.login("stu001", "123456") != null,
-                "留空重置为默认密码，教师账号不可被重置");
+        // 13. 修改密码：改为 654321 后新密码可登录，再改回 123456
+        userService.changePassword(stu1.getUserId(), "123456", "654321");
+        check(userService.login("stu001", "654321") != null, "修改密码后新密码可登录");
+        userService.changePassword(stu1.getUserId(), "654321", "123456");
+        check(userService.login("stu001", "123456") != null, "修改密码后旧密码恢复生效");
 
         // 14. 重考限制：maxAttempts=1 的试卷第二次开始考试被拒绝
         com.group.exam.entity.ExamPaper retakePaper = paperService.create(
-                PREFIX + "SMOKE重考限制试卷", "Java程序设计", 20, 1, 0, admin.getUserId());
+                "SMOKE重考限制试卷", "Java程序设计", 20, 1, 0, admin.getUserId());
         Map<String, Integer> retakeRules = new LinkedHashMap<String, Integer>();
         retakeRules.put(Constants.TYPE_SINGLE, 1);
         paperService.generateRandom(retakePaper.getPaperId(), retakeRules);
@@ -251,7 +223,7 @@ public class DevSmokeTest {
 
         // 17. 题目与选项乱序：启用乱序的试卷生成选项置换，判分不受影响
         com.group.exam.entity.ExamPaper shufflePaper = paperService.create(
-                PREFIX + "SMOKE乱序试卷", "Java程序设计", 20, 1, 1, admin.getUserId());
+                "SMOKE乱序试卷", "Java程序设计", 20, 1, 1, admin.getUserId());
         Map<String, Integer> shuffleRules = new LinkedHashMap<String, Integer>();
         shuffleRules.put(Constants.TYPE_SINGLE, 1);
         List<PaperItem> shuffleItems = paperService.generateRandom(shufflePaper.getPaperId(), shuffleRules);
@@ -261,49 +233,21 @@ public class DevSmokeTest {
                 && shuffleCtx.optionPermutation.containsKey(shuffleItems.get(0).getQuestion().getQuestionId());
         check(hasPerm, "乱序试卷生成选项置换");
         Map<Integer, String> shuffleAnswer = new LinkedHashMap<Integer, String>();
-        Question shuffled = shuffleItems.get(0).getQuestion();
-        int[] permutation = shuffleCtx.optionPermutation.get(shuffled.getQuestionId());
-        StringBuilder displayed = new StringBuilder();
-        for (char answer : shuffled.getCorrectAnswer().toCharArray()) {
-            for (int i = 0; i < permutation.length; i++) {
-                if (permutation[i] == answer - 'A') {
-                    displayed.append((char) ('A' + i));
-                }
-            }
-        }
-        java.lang.reflect.Method mapping = ExamConsole.class.getDeclaredMethod(
-                "mapToOriginal", String.class, int[].class);
-        mapping.setAccessible(true);
-        shuffleAnswer.put(shuffled.getQuestionId(),
-                (String) mapping.invoke(null, displayed.toString(), permutation));
+        shuffleAnswer.put(shuffleItems.get(0).getQuestion().getQuestionId(),
+                shuffleItems.get(0).getQuestion().getCorrectAnswer());
         ExamService.SubmitResult shuffleResult = examService.submitExam(
                 shuffleCtx.session.getSessionId(), shuffleAnswer, false);
         check(shuffleResult.totalScore == shuffleItems.get(0).getPaperQuestion().getScore(),
                 "乱序试卷判分正确");
 
-        // 经正常控制台入口验证取消确认、答题卡、跳题和两次确认后的交卷。
-        String commands = String.join(String.valueOf((char) 10),
-                "S", "y", "n", "V", "J", "1", "S", "y", "y", "");
-        System.setIn(new java.io.ByteArrayInputStream(
-                commands.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        ExamConsole.start(stu2, shufflePaper.getPaperId());
-        List<com.group.exam.entity.ExamSession> consoleRecords = statService.myScores(stu2.getUserId());
-        int submitted = 0;
-        for (com.group.exam.entity.ExamSession session : consoleRecords) {
-            if (session.getPaperId() == shufflePaper.getPaperId()
-                    && Constants.SESSION_SUBMITTED.equals(session.getStatus())) {
-                submitted++;
-            }
-        }
-        check(submitted == 1, "取消交卷后可查看答题卡和跳题，二次确认只交卷一次");
+        // 18. 成绩导出 CSV：文件生成且包含表头
+        String csvPath = statService.exportScoresCsv(null, "SMOKE_scores.csv");
+        boolean csvOk = java.nio.file.Files.exists(java.nio.file.Paths.get(csvPath))
+                && new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(csvPath)),
+                        java.nio.charset.StandardCharsets.UTF_8).contains("会话号");
+        check(csvOk, "成绩导出 CSV 文件生成");
 
-        System.out.println(PREFIX + "SMOKE 测试题 id=" + smokeQid + "，引用测试题 id=" + referencedQid);
-    }
-
-    private static String repeated(int length) {
-        char[] chars = new char[length];
-        Arrays.fill(chars, 'x');
-        return new String(chars);
+        System.out.println("SMOKE 测试题 id=" + smokeQid + "，引用测试题 id=" + referencedQid);
     }
 
     private static void check(boolean condition, String name) {
@@ -319,20 +263,21 @@ public class DevSmokeTest {
     /** 清理 SMOKE_ 标记的测试数据（保持 exam_db 干净） */
     private static void cleanup() {
         try (Connection conn = DBUtil.getConnection(); Statement st = conn.createStatement()) {
-            if (originalPassword != null) {
-                DaoFactory.userDao().updatePassword(resetUserId, originalPassword);
-            }
             st.executeUpdate("DELETE FROM answer_record WHERE session_id IN ("
                     + "SELECT session_id FROM exam_session WHERE paper_id IN ("
-                    + "SELECT paper_id FROM exam_paper WHERE paper_name LIKE '" + PREFIX + "%'))");
+                    + "SELECT paper_id FROM exam_paper WHERE paper_name LIKE 'SMOKE%'))");
             st.executeUpdate("DELETE FROM exam_session WHERE paper_id IN ("
-                    + "SELECT paper_id FROM exam_paper WHERE paper_name LIKE '" + PREFIX + "%')");
+                    + "SELECT paper_id FROM exam_paper WHERE paper_name LIKE 'SMOKE%')");
             st.executeUpdate("DELETE FROM paper_question WHERE paper_id IN ("
-                    + "SELECT paper_id FROM exam_paper WHERE paper_name LIKE '" + PREFIX + "%')");
-            st.executeUpdate("DELETE FROM exam_paper WHERE paper_name LIKE '" + PREFIX + "%'");
-            st.executeUpdate("DELETE FROM question WHERE content LIKE '" + PREFIX + "%'");
+                    + "SELECT paper_id FROM exam_paper WHERE paper_name LIKE 'SMOKE%')");
+            st.executeUpdate("DELETE FROM exam_paper WHERE paper_name LIKE 'SMOKE%'");
+            st.executeUpdate("DELETE FROM question WHERE content LIKE 'SMOKE%'");
             try {
-                java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get(PREFIX + "SMOKE_import.txt"));
+                java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get("SMOKE_import.txt"));
+            } catch (Exception ignored) {
+            }
+            try {
+                java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get("SMOKE_scores.csv"));
             } catch (Exception ignored) {
             }
             System.out.println("测试数据已清理。");

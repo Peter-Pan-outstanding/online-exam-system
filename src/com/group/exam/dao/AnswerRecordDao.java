@@ -51,7 +51,7 @@ public class AnswerRecordDao extends BaseDao {
     }
 
     /**
-     * 查询某次考试的全部答题明细（联表带出题干与正确答案，供成绩单展示）。
+     * 查询某次考试的全部答题明细（联表带出题干、正确答案与解析，供成绩单展示）。
      */
     public List<AnswerRecord> findBySessionId(int sessionId) throws SQLException {
         return queryList(
@@ -63,6 +63,9 @@ public class AnswerRecordDao extends BaseDao {
                 MAPPER, sessionId);
     }
 
+    /**
+     * 查询某学生全部答错过的题目记录（联表带出题干、正确答案与解析，供错题本展示）。
+     */
     public List<AnswerRecord> findWrongByStudent(int studentId) throws SQLException {
         return queryList(
                 "SELECT r." + BASE_COLUMNS.replaceAll(", ", ", r.") + ", q.content AS question_content, "
@@ -75,6 +78,9 @@ public class AnswerRecordDao extends BaseDao {
                 MAPPER, studentId);
     }
 
+    /**
+     * 单题正确率统计：某试卷每道题的作答人数、答对人数与正确率。
+     */
     public List<QuestionStat> questionAccuracy(int paperId) throws SQLException {
         return queryList(
                 "SELECT r.question_id AS question_id, q.content AS content, q.correct_answer AS correct_answer, "

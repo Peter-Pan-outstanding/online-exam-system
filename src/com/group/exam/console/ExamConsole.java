@@ -42,19 +42,13 @@ public final class ExamConsole {
         System.out.println("会话编号：" + sessionId + "，请在结束时间前完成作答，超时将自动收卷。");
         System.out.println("作答提示：输入答案直接作答；输入 V 查看答题卡；输入 J 跳题修改；输入 S 交卷。");
 
-        Map<Integer, String> answers = ctx.answers;
+        Map<Integer, String> answers = new LinkedHashMap<Integer, String>();
         int total = ctx.items.size();
         int current = 0;
 
         while (true) {
-            if (ctx.timeout) {
-                System.out.println("【系统】考试时间已到，停止作答，正在自动收卷……");
-                break;
-            }
             long remainingMillis = endTime.getTime() - System.currentTimeMillis();
-            if (remainingMillis <= 0) {
-                ctx.timeout = true;
-                System.out.println("【系统】考试时间已到，停止作答，正在自动收卷……");
+            if (ctx.timeout || remainingMillis <= 0) {
                 break;
             }
             long remainingSeconds = remainingMillis / 1000;
@@ -67,8 +61,8 @@ public final class ExamConsole {
                     + item.getPaperQuestion().getScore() + " 分）");
             printQuestion(q, perm);
 
-            String input = readExamLine(ctx, "作答（或 V/J/S）：");
-            if (input == null) {
+            String input = ConsoleKit.readLine("作答（或 V/J/S）：").trim();
+            if (ctx.timeout || System.currentTimeMillis() >= endTime.getTime()) {
                 break;
             }
             if (input.isEmpty()) {
@@ -76,7 +70,7 @@ public final class ExamConsole {
                 answers.remove(q.getQuestionId());
                 current = moveNext(ctx, answers, current, total);
                 if (current < 0) {
-                    return;
+                    break;
                 }
                 continue;
             }
@@ -86,25 +80,12 @@ public final class ExamConsole {
                 continue;
             }
             if ("J".equals(cmd)) {
-                String target = readExamLine(ctx, "跳转到第几题（1-" + total + "）：");
-                if (target == null) {
-                    break;
-                }
-                try {
-                    int number = Integer.parseInt(target);
-                    if (number < 1 || number > total) {
-                        throw new NumberFormatException();
-                    }
-                    current = number - 1;
-                } catch (NumberFormatException e) {
-                    System.out.println("【提示】请输入有效题号。");
-                }
+                current = ConsoleKit.readIntRange("跳转到第几题（1-" + total + "）：", 1, total) - 1;
                 continue;
             }
             if ("S".equals(cmd)) {
-                showAnswerSheet(ctx, answers);
-                if (confirmSubmit(ctx)) {
-                    submitAndBreak(ctx, answers, sessionId);
+                if (confirmSubmit()) {
+                    submitAndBreak(ctx, answers, sessionId, endTime);
                     return;
                 }
                 continue;
@@ -117,11 +98,11 @@ public final class ExamConsole {
             answers.put(q.getQuestionId(), mapToOriginal(input, perm));
             current = moveNext(ctx, answers, current, total);
             if (current < 0) {
-                return;
+                break;
             }
         }
 
-        submitAndBreak(ctx, answers, sessionId);
+        submitAndBreak(ctx, answers, sessionId, endTime);
     }
 
     /**
@@ -136,8 +117,7 @@ public final class ExamConsole {
         }
         showAnswerSheet(ctx, answers);
         System.out.println("您已浏览完全部题目。");
-        if (confirmSubmit(ctx)) {
-            submitAndBreak(ctx, answers, ctx.session.getSessionId());
+        if (confirmSubmit()) {
             return -1;
         }
         return firstUnanswered(ctx, answers);
@@ -184,13 +164,13 @@ public final class ExamConsole {
     }
 
     /** 交卷二次确认 */
-    private static boolean confirmSubmit(ExamService.ExamContext ctx) {
-        String first = readExamLine(ctx, "确认交卷？(y/n)：");
+    private static boolean confirmSubmit() {
+        String first = ConsoleKit.readLine("确认交卷？(y/n)：");
         if (!"y".equalsIgnoreCase(first)) {
             System.out.println("已取消交卷，继续作答。");
             return false;
         }
-        String second = readExamLine(ctx, "再次确认，交卷后不可修改！(y/n)：");
+        String second = ConsoleKit.readLine("再次确认，交卷后不可修改！(y/n)：");
         if (!"y".equalsIgnoreCase(second)) {
             System.out.println("已取消交卷，继续作答。");
             return false;
@@ -199,14 +179,14 @@ public final class ExamConsole {
     }
 
     /** 提交并打印成绩单 */
-    private static void submitAndBreak(ExamService.ExamContext ctx, Map<Integer, String> answers, int sessionId) {
-        synchronized (ExamService.class) {
-            ExamService.SubmitResult result = ctx.result;
-            if (result == null) {
-                result = EXAM_SERVICE.submitExam(sessionId, answers, ctx.timeout);
-            }
-            printReport(ctx, result);
+    private static void submitAndBreak(ExamService.ExamContext ctx, Map<Integer, String> answers, int sessionId, Timestamp endTime) {
+        ctx.stopTimer();
+        ctx.timeout = ctx.timeout || System.currentTimeMillis() >= endTime.getTime();
+        if (ctx.timeout) {
+            System.out.println("【系统】考试时间已到，停止作答，正在自动收卷……");
         }
+        ExamService.SubmitResult result = EXAM_SERVICE.submitExam(sessionId, answers, ctx.timeout);
+        printReport(ctx, result);
     }
 
     /** 展示题目；启用乱序时按置换顺序展示选择题选项 */
@@ -268,12 +248,5 @@ public final class ExamConsole {
             }
         }
         System.out.println("============================");
-    }
-
-    private static String readExamLine(ExamService.ExamContext ctx, String tip) {
-        if (ctx.timeout || ctx.result != null) {
-            return null;
-        }
-        return ConsoleKit.readLineUntil(tip, Timestamp.valueOf(ctx.session.getEndTime()).getTime());
     }
 }

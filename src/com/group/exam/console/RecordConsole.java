@@ -1,7 +1,9 @@
 package com.group.exam.console;
 
+import com.group.exam.common.BizException;
 import com.group.exam.common.Constants;
 import com.group.exam.common.ConsoleKit;
+import com.group.exam.common.GlobalExceptionHandler;
 import com.group.exam.entity.ExamSession;
 import com.group.exam.entity.RetakeStudent;
 import com.group.exam.service.StatService;
@@ -26,21 +28,25 @@ public final class RecordConsole {
             System.out.println(" 3. 补考名单");
             System.out.println(" 0. 返回上级");
             int choice = ConsoleKit.readIntRange("请选择：", 0, 3);
-            switch (choice) {
-                case 1:
-                    printRecords(STAT_SERVICE.examRecords(null));
-                    break;
-                case 2:
-                    int paperId = ConsoleKit.readInt("请输入试卷编号：");
-                    printRecords(STAT_SERVICE.examRecords(paperId));
-                    break;
-                case 3:
-                    showRetakeList();
-                    break;
-                case 0:
-                    return;
-                default:
-                    break;
+            try {
+                switch (choice) {
+                    case 1:
+                        printRecords(STAT_SERVICE.examRecords(null));
+                        break;
+                    case 2:
+                        int paperId = ConsoleKit.readInt("请输入试卷编号：");
+                        printRecords(STAT_SERVICE.examRecords(paperId));
+                        break;
+                    case 3:
+                        showRetakeList();
+                        break;
+                    case 0:
+                        return;
+                    default:
+                        break;
+                }
+            } catch (BizException e) {
+                GlobalExceptionHandler.handle(e);
             }
         }
     }

@@ -15,12 +15,6 @@ import com.group.exam.entity.User;
 import com.group.exam.service.grading.GradingContext;
 
 import java.sql.SQLException;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import com.group.exam.common.DBUtil;
-import com.group.exam.common.GlobalExceptionHandler;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ScheduledFuture;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -53,8 +48,6 @@ public class ExamService {
                 return t;
             });
 
-    private static final Map<Integer, ExamContext> ACTIVE = new ConcurrentHashMap<Integer, ExamContext>();
-
     private final ExamSessionDao sessionDao = DaoFactory.examSessionDao();
     private final AnswerRecordDao answerRecordDao = DaoFactory.answerRecordDao();
     private final PaperService paperService = new PaperService();
@@ -71,9 +64,11 @@ public class ExamService {
         public Map<Integer, int[]> optionPermutation;
         /** volatile 保证超时标志对考试线程可见 */
         public volatile boolean timeout = false;
-        public final Map<Integer, String> answers = new ConcurrentHashMap<Integer, String>();
-        public volatile SubmitResult result;
         private ScheduledFuture<?> timeoutTask;
+
+        public void stopTimer() {
+            timeoutTask.cancel(false);
+        }
     }
 
     /**
@@ -90,7 +85,7 @@ public class ExamService {
      * 开始考试：校验试卷已发布、无未完成会话、未超过最大考试次数，创建会话并注册超时监视器。
      * 若试卷启用乱序，会对题目顺序与选择题选项顺序按本次考试打乱（每个学生一套顺序）。
      */
-    public synchronized ExamContext startExam(User student, int paperId) {
+    public ExamContext startExam(User student, int paperId) {
         PaperService.PaperDetail detail = paperService.detail(paperId);
         if (!Constants.PAPER_PUBLISHED.equals(detail.getPaper().getStatus())) {
             throw new BizException("该试卷尚未发布，不能参加考试");
@@ -139,21 +134,10 @@ public class ExamService {
                 }
             }
 
-            long delayMillis = detail.getPaper().getDurationMinutes() * 60L * 1000L;
-            ACTIVE.put(sessionId, ctx);
+            long delayMillis = Timestamp.valueOf(session.getEndTime()).getTime() - System.currentTimeMillis();
             ctx.timeoutTask = WATCHDOG.schedule(() -> {
-                synchronized (ExamService.class) {
-                    if (ctx.result != null) {
-                        return;
-                    }
-                    ctx.timeout = true;
-                    try {
-                        submitExam(sessionId, ctx.answers, true);
-                        System.out.println("\n【系统提示】考试时间到，已自动收卷。");
-                    } catch (RuntimeException e) {
-                        GlobalExceptionHandler.handle(e);
-                    }
-                }
+                ctx.timeout = true;
+                System.out.println("\n【系统提示】考试时间到，将自动收卷。");
             }, delayMillis, TimeUnit.MILLISECONDS);
             return ctx;
         } catch (SQLException e) {
@@ -184,12 +168,6 @@ public class ExamService {
      * @param timeout   是否超时交卷
      */
     public SubmitResult submitExam(int sessionId, Map<Integer, String> answers, boolean timeout) {
-        synchronized (ExamService.class) {
-            return saveSubmission(sessionId, answers, timeout);
-        }
-    }
-
-    private SubmitResult saveSubmission(int sessionId, Map<Integer, String> answers, boolean timeout) {
         try {
             ExamSession session = sessionDao.findById(sessionId);
             if (session == null) {
@@ -198,8 +176,6 @@ public class ExamService {
             if (!Constants.SESSION_IN_PROGRESS.equals(session.getStatus())) {
                 throw new BizException("该考试已交卷，不能重复提交");
             }
-            timeout = timeout || System.currentTimeMillis() >= Timestamp.valueOf(session.getEndTime()).getTime();
-            final Map<Integer, String> submittedAnswers = new HashMap<Integer, String>(answers);
             List<PaperItem> items = paperService.detail(session.getPaperId()).getItems();
 
             // 并行判分：固定线程池 + Future
@@ -209,14 +185,14 @@ public class ExamService {
             for (final PaperItem item : items) {
                 futures.add(pool.submit(() -> {
                     int questionId = item.getQuestion().getQuestionId();
-                    String userAnswer = submittedAnswers.get(questionId) == null ? "" : submittedAnswers.get(questionId);
+                    String userAnswer = answers.get(questionId) == null ? "" : answers.get(questionId);
                     double gained = GRADING_CONTEXT.grade(item.getQuestion(), userAnswer);
                     AnswerRecord record = new AnswerRecord();
                     record.setSessionId(sessionId);
                     record.setQuestionId(questionId);
                     record.setUserAnswer(userAnswer);
                     record.setCorrect(gained > 0 ? 1 : 0);
-                    record.setScore(gained);
+                    record.setScore(gained > 0 ? item.getPaperQuestion().getScore() : 0);
                     return record;
                 }));
             }
@@ -234,39 +210,14 @@ public class ExamService {
                 }
             }
 
-            int passed = total >= Constants.PASS_SCORE ? 1 : 0;
-            String status = timeout ? Constants.SESSION_TIMEOUT : Constants.SESSION_SUBMITTED;
-            String submitTime = new Timestamp(System.currentTimeMillis()).toString();
-            try (Connection conn = DBUtil.getConnection()) {
-                conn.setAutoCommit(false);
-                try (PreparedStatement update = conn.prepareStatement(
-                        "UPDATE exam_session SET status=?, total_score=?, passed=?, submit_time=? "
-                        + "WHERE session_id=? AND status='IN_PROGRESS'");
-                     PreparedStatement insert = conn.prepareStatement(
-                        "INSERT INTO answer_record (session_id, question_id, user_answer, is_correct, score) "
-                        + "VALUES (?, ?, ?, ?, ?)")) {
-                    update.setString(1, status);
-                    update.setDouble(2, total);
-                    update.setInt(3, passed);
-                    update.setString(4, submitTime);
-                    update.setInt(5, sessionId);
-                    if (update.executeUpdate() != 1) {
-                        throw new SQLException("该考试已交卷");
-                    }
-                    for (AnswerRecord record : records) {
-                        insert.setInt(1, sessionId);
-                        insert.setInt(2, record.getQuestionId());
-                        insert.setString(3, record.getUserAnswer());
-                        insert.setInt(4, record.getCorrect());
-                        insert.setDouble(5, record.getScore());
-                        insert.addBatch();
-                    }
-                    insert.executeBatch();
-                    conn.commit();
-                } catch (SQLException e) {
-                    conn.rollback();
-                    throw e;
-                }
+            // 同步写库：synchronized 保证并发交卷时成绩计算与写入一致
+            int passed = 0;
+            synchronized (ExamService.class) {
+                answerRecordDao.batchInsert(records);
+                String status = timeout ? Constants.SESSION_TIMEOUT : Constants.SESSION_SUBMITTED;
+                String submitTime = new Timestamp(System.currentTimeMillis()).toString();
+                passed = total >= Constants.PASS_SCORE ? 1 : 0;
+                sessionDao.updateSubmitResult(sessionId, status, total, passed, submitTime);
             }
 
             SubmitResult result = new SubmitResult();
@@ -274,14 +225,6 @@ public class ExamService {
             result.passed = passed == 1;
             result.timeout = timeout;
             result.records = records;
-            ExamContext ctx = ACTIVE.remove(sessionId);
-            if (ctx != null) {
-                ctx.timeout = timeout;
-                ctx.result = result;
-                if (ctx.timeoutTask != null) {
-                    ctx.timeoutTask.cancel(false);
-                }
-            }
             return result;
         } catch (SQLException e) {
             throw new BizException("交卷失败：" + e.getMessage(), e);

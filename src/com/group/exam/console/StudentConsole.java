@@ -1,23 +1,27 @@
 package com.group.exam.console;
 
+import com.group.exam.common.BizException;
 import com.group.exam.common.ConsoleKit;
+import com.group.exam.common.GlobalExceptionHandler;
 import com.group.exam.common.Constants;
+import com.group.exam.entity.AnswerRecord;
 import com.group.exam.entity.ExamPaper;
 import com.group.exam.entity.ExamSession;
 import com.group.exam.entity.User;
-import com.group.exam.entity.AnswerRecord;
 import com.group.exam.service.PaperService;
 import com.group.exam.service.StatService;
+import com.group.exam.service.UserService;
 
 import java.util.List;
 
 /**
- * 学生端控制台：查看试卷、参加考试、查看成绩。
+ * 学生端控制台：查看试卷、参加考试、查看成绩、错题本、修改密码。
  */
 public final class StudentConsole {
 
     private static final PaperService PAPER_SERVICE = new PaperService();
     private static final StatService STAT_SERVICE = new StatService();
+    private static final UserService USER_SERVICE = new UserService();
 
     private StudentConsole() {
     }
@@ -34,26 +38,34 @@ public final class StudentConsole {
             System.out.println(" 2. 开始考试");
             System.out.println(" 3. 我的成绩");
             System.out.println(" 4. 错题本");
+            System.out.println(" 5. 修改密码");
             System.out.println(" 0. 退出登录");
-            int choice = ConsoleKit.readIntRange("请选择：", 0, 4);
-            switch (choice) {
-                case 1:
-                    listPublishedPapers();
-                    break;
-                case 2:
-                    startExam(student);
-                    break;
-                case 3:
-                    showMyScores(student);
-                    break;
-                case 4:
-                    showWrongBook(student);
-                    break;
-                case 0:
-                    System.out.println("已退出登录。");
-                    return false;
-                default:
-                    break;
+            int choice = ConsoleKit.readIntRange("请选择：", 0, 5);
+            try {
+                switch (choice) {
+                    case 1:
+                        listPublishedPapers();
+                        break;
+                    case 2:
+                        startExam(student);
+                        break;
+                    case 3:
+                        showMyScores(student);
+                        break;
+                    case 4:
+                        showWrongBook(student);
+                        break;
+                    case 5:
+                        changePassword(student);
+                        break;
+                    case 0:
+                        System.out.println("已退出登录。");
+                        return false;
+                    default:
+                        break;
+                }
+            } catch (BizException e) {
+                GlobalExceptionHandler.handle(e);
             }
         }
     }
@@ -107,6 +119,7 @@ public final class StudentConsole {
         return status;
     }
 
+    /** 错题本：答错题目的题干、我的答案、正确答案与解析 */
     private static void showWrongBook(User student) {
         List<AnswerRecord> list = STAT_SERVICE.wrongQuestions(student.getUserId());
         if (list.isEmpty()) {
@@ -124,5 +137,18 @@ public final class StudentConsole {
                     ? "（暂无解析）" : r.getAnalysis()));
         }
         System.out.println("===========================");
+    }
+
+    /** 修改本人密码 */
+    private static void changePassword(User student) {
+        System.out.println("---------- 修改密码 ----------");
+        String oldPassword = ConsoleKit.readLine("原密码：");
+        String newPassword = ConsoleKit.readLine("新密码（不少于 6 位，不能含汉字）：");
+        String confirm = ConsoleKit.readLine("确认新密码：");
+        if (!newPassword.equals(confirm)) {
+            throw new BizException("两次输入的新密码不一致");
+        }
+        USER_SERVICE.changePassword(student.getUserId(), oldPassword, newPassword);
+        System.out.println("密码修改成功，下次登录请使用新密码。");
     }
 }

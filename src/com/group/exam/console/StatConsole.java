@@ -1,7 +1,9 @@
 package com.group.exam.console;
 
+import com.group.exam.common.BizException;
 import com.group.exam.common.Constants;
 import com.group.exam.common.ConsoleKit;
+import com.group.exam.common.GlobalExceptionHandler;
 import com.group.exam.entity.ExamSession;
 import com.group.exam.entity.QuestionStat;
 import com.group.exam.service.StatService;
@@ -10,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 成绩统计控制台：汇总指标、明细列表、单题正确率。
+ * 成绩统计控制台：汇总指标、明细列表、单题正确率、导出 CSV。
  */
 public final class StatConsole {
 
@@ -21,22 +23,30 @@ public final class StatConsole {
 
     public static void showMenu() {
         while (true) {
-            System.out.println("\n---------- 成绩统计 ----------");
+            System.out.println("\n---------- 成绩统计与导出 ----------");
             System.out.println(" 1. 汇总统计与明细");
             System.out.println(" 2. 单题正确率");
+            System.out.println(" 3. 导出成绩 CSV");
             System.out.println(" 0. 返回上级");
-            int choice = ConsoleKit.readIntRange("请选择：", 0, 2);
-            switch (choice) {
-                case 1:
-                    showSummary();
-                    break;
-                case 2:
-                    showQuestionAccuracy();
-                    break;
-                case 0:
-                    return;
-                default:
-                    break;
+            int choice = ConsoleKit.readIntRange("请选择：", 0, 3);
+            try {
+                switch (choice) {
+                    case 1:
+                        showSummary();
+                        break;
+                    case 2:
+                        showQuestionAccuracy();
+                        break;
+                    case 3:
+                        exportCsv();
+                        break;
+                    case 0:
+                        return;
+                    default:
+                        break;
+                }
+            } catch (BizException e) {
+                GlobalExceptionHandler.handle(e);
             }
         }
     }
@@ -94,7 +104,18 @@ public final class StatConsole {
         }
     }
 
-
+    /** 导出成绩 CSV */
+    private static void exportCsv() {
+        System.out.println("导出范围：1. 全部试卷  2. 指定试卷");
+        int scope = ConsoleKit.readIntRange("请选择：", 1, 2);
+        Integer paperId = null;
+        if (scope == 2) {
+            paperId = ConsoleKit.readInt("请输入试卷编号：");
+        }
+        String filePath = ConsoleKit.readLine("导出路径（直接回车自动生成到 export 目录）：");
+        String path = STAT_SERVICE.exportScoresCsv(paperId, filePath);
+        System.out.println("导出成功：" + path);
+    }
 
     private static String statusName(String status) {
         if (Constants.SESSION_SUBMITTED.equals(status)) {
